@@ -21,10 +21,22 @@ export const RegisterPage = () => {
       Alert.alert("Campos requeridos", "Completa todos los campos.");
       return;
     }
-    if (password.length < 8) {
-      Alert.alert("Contraseña débil", "Mínimo 8 caracteres.");
+
+    // --- NUEVA POLÍTICA DE SEGURIDAD ---
+    const hasUpperCase = /[A-Z]/.test(password);
+    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>\-_]/.test(password);
+    const isLongEnough = password.length >= 8;
+
+    if (!isLongEnough || !hasUpperCase || !hasSpecialChar) {
+      Alert.alert(
+        "Contraseña débil", 
+        "Tu contraseña debe tener:\n• Al menos 8 caracteres.\n• Al menos una letra mayúscula.\n• Al menos un carácter especial."
+      );
       return;
     }
+    // ------------------------------------
+
+    
     if (password !== confirm) {
       Alert.alert("Error", "Las contraseñas no coinciden.");
       return;

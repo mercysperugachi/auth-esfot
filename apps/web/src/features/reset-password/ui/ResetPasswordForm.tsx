@@ -13,10 +13,16 @@ export const ResetPasswordForm = () => {
   const handleSubmit = async () => {
     setDidSubmit(true);
     setValError("");
-    if (password.length < 8) {
-      setValError("La contraseña debe tener al menos 8 caracteres.");
+    // --- NUEVA POLÍTICA DE SEGURIDAD ---
+    const hasUpperCase = /[A-Z]/.test(password);
+    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>\-_]/.test(password);
+    const isLongEnough = password.length >= 8;
+
+    if (!isLongEnough || !hasUpperCase || !hasSpecialChar) {
+      setValError("Mínimo 8 caracteres, una mayúscula y un carácter especial.");
       return;
     }
+    // ------------------------------------
     if (password !== confirm) {
       setValError("Las contraseñas no coinciden.");
       return;
