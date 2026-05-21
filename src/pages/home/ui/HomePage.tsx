@@ -4,7 +4,8 @@ import {
   Alert, FlatList, KeyboardAvoidingView, Modal, Platform,
   SafeAreaView, ScrollView, StyleSheet, TouchableOpacity, View
 } from "react-native";
-import { Text, XStack, YStack } from "tamagui";
+import { Text, XStack, YStack, AnimatePresence } from "tamagui";
+import { MotiView } from 'moti';
 
 import { theme } from "@/core/styles/theme";
 import { TrabajoTitulacion } from "@/entities/trabajo/model/types";
@@ -16,6 +17,12 @@ import { useUpdateTrabajo } from "@/features/trabajos/model/useUpdateTrabajo";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 import { supabase } from "@/shared/api/supabase";
+import AntDesign from '@expo/vector-icons/AntDesign';
+import Entypo from '@expo/vector-icons/Entypo';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
+import Ionicons from '@expo/vector-icons/Ionicons';
+
 
 export const HomePage = () => {
   const { user, signOut } = useSession();
@@ -142,110 +149,176 @@ export const HomePage = () => {
     );
   };
 
-  const renderTrabajoItem = ({ item }: { item: TrabajoTitulacion }) => (
+const renderTrabajoItem = ({ item }: { item: TrabajoTitulacion }) => (
+  <MotiView
+    from={{ opacity: 0, scale: 0.9 }}
+    animate={{ opacity: 1, scale: 1 }}
+    exit={{ opacity: 0, scale: 0.9 }}>
     <XStack
+      key={item.id}// El key es obligatorio para que AnimatePresence funcione // Tamagui necesita saber qué tipo de animación usar
+      enterStyle={{ opacity: 0, scale: 0.10 }} // Cómo entra
+      exitStyle={{ opacity: 0, scale: 0.10 }}  // Cómo sale
       backgroundColor={theme.colors.card}
-      borderRadius={12}
+      borderRadius={20}
       padding={16}
       justifyContent="space-between"
       alignItems="center"
       style={theme.shadow.card}
-      marginBottom={12}
+      marginBottom={16}
+      borderWidth={1}
+      borderColor="rgba(0,0,0,0.03)"
     >
-      <YStack flex={1} gap={8}>
-        <Text fontSize={16} fontWeight="700" color={theme.colors.text}>
+      {/* Columna Izquierda: Información del Trabajo */}
+      <YStack flex={1} gap={10} paddingRight={16}>
+        <Text fontSize={18} fontWeight="800" color={theme.colors.text} numberOfLines={2}>
           {item.titulo}
         </Text>
-        <Text fontSize={13} color={theme.colors.textMid}>
-          {item.autor}
-        </Text>
-        <XStack gap={12}>
-          <Text fontSize={12} color={theme.colors.accent} fontWeight="600">
-            {item.carrera}
-          </Text>
-          <Text fontSize={12} color={theme.colors.textMuted}>
-            {item.anio}
+        
+        <XStack alignItems="center" gap={6}>
+          <Text fontSize={14}><Ionicons name="person" size={24} color="black" /></Text>
+          <Text fontSize={14} color={theme.colors.textMid} fontWeight="500" numberOfLines={1}>
+            {item.autor}
           </Text>
         </XStack>
+
+        {/* Badges (Etiquetas) visuales para Carrera y Año */}
+        <XStack gap={8} flexWrap="wrap">
+          <XStack backgroundColor="rgba(37, 99, 235, 0.1)" paddingHorizontal={10} paddingVertical={4} borderRadius={12}>
+            <Text fontSize={12} color={theme.colors.accent} fontWeight="700">
+              <Entypo name="graduation-cap" size={18} color="black" /> {item.carrera}
+            </Text>
+          </XStack>
+          <XStack backgroundColor="rgba(100, 116, 139, 0.1)" paddingHorizontal={10} paddingVertical={4} borderRadius={12}>
+            <Text fontSize={12} color={theme.colors.textMuted} fontWeight="700">
+              <FontAwesome name="calendar" size={18} color="black" /> {item.anio}
+            </Text>
+          </XStack>
+        </XStack>
       </YStack>
-      <XStack gap={8}>
-        <TouchableOpacity
+
+      {/* Columna Derecha: Botones de Acción Interactivos */}
+      <YStack gap={10}>
+        {/* Botón Editar */}
+        <XStack
+          backgroundColor="rgba(56, 189, 248, 0.15)"
+          width={44}
+          height={44}
+          borderRadius={22}
+          justifyContent="center"
+          alignItems="center"
           onPress={() => openEditModal(item)}
-          style={[styles.actionBtn, styles.editBtn]}
+          pressStyle={{ scale: 0.9, backgroundColor: "rgba(56, 189, 248, 0.3)" }}
         >
-          <Text style={styles.actionBtnText}>✏️</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+          <Text fontSize={18}><AntDesign name="edit" size={24} color="black" /></Text>
+        </XStack>
+
+        {/* Botón Eliminar */}
+        <XStack
+          backgroundColor="rgba(239, 68, 68, 0.1)"
+          width={44}
+          height={44}
+          borderRadius={22}
+          justifyContent="center"
+          alignItems="center"
           onPress={() => handleDelete(item)}
-          style={[styles.actionBtn, styles.deleteBtn]}
+          pressStyle={{ scale: 0.9, backgroundColor: "rgba(239, 68, 68, 0.25)" }}
         >
-          <Text style={styles.actionBtnText}>🗑️</Text>
-        </TouchableOpacity>
-      </XStack>
+          <Text fontSize={18}><AntDesign name="delete" size={24} color="red" /></Text>
+        </XStack>
+      </YStack>
     </XStack>
+    </MotiView>  
   );
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
-        {/* Header - Sin los botones ocultos */}
-        <XStack
+        {/* --- INICIO DEL DASHBOARD HEADER --- */}
+        <YStack
           backgroundColor={theme.colors.primary}
-          borderRadius={12}
-          padding={16}
-          justifyContent="space-between"
-          alignItems="center"
+          borderRadius={24}
+          padding={20}
+          gap={16}
           style={theme.shadow.card}
+          marginBottom={10}
         >
-          <YStack>
-            <Text fontSize={24} fontWeight="800" color="#fff">
-              Mis Trabajos
-            </Text>
-            <Text fontSize={12} color="rgba(255,255,255,0.75)" marginTop={4}>
-              {user?.email}
-            </Text>
-          </YStack>
-          <Text fontSize={32}>🎓</Text>
-        </XStack>
+          {/* Fila 1: Título y Botones */}
+          <XStack justifyContent="space-between" alignItems="center">
+            <YStack flex={1}>
+              <Text fontSize={26} fontWeight="900" color="#fff" letterSpacing={-0.5}>
+                Panel General
+              </Text>
+              <Text fontSize={13} color="rgba(255,255,255,0.8)" marginTop={2} numberOfLines={1}>
+                {user?.email}
+              </Text>
+            </YStack>
 
-        {/* Acciones de Cuenta (Visible y funcional) */}
-        <XStack gap={12}>
-          <View style={{ flex: 1 }}>
-            <Button onPress={() => setPasswordModalVisible(true)} label="🔑 Clave" variant="ghost" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button onPress={handleSignOut} label="🚪 Salir" variant="danger" />
-          </View>
-        </XStack>
+            {/* Botones de acción circulares */}
+            <XStack gap={12}>
+              <TouchableOpacity onPress={() => setPasswordModalVisible(true)} activeOpacity={0.7}>
+                <XStack width={44} height={44} borderRadius={22} backgroundColor="rgba(255,255,255,0.2)" justifyContent="center" alignItems="center">
+                  <Text fontSize={18}><Entypo name="key" size={24} color="yellow" /></Text>
+                </XStack>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleSignOut} activeOpacity={0.7}>
+                <XStack width={44} height={44} borderRadius={22} backgroundColor="rgba(239, 68, 68, 0.9)" justifyContent="center" alignItems="center">
+                  <Text fontSize={18}><MaterialCommunityIcons name="logout" size={24} color="black" /></Text>
+                </XStack>
+              </TouchableOpacity>
+            </XStack>
+          </XStack>
 
-        <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} />
+          {/* Línea sutil divisoria */}
+          <View style={{ height: 1, backgroundColor: "rgba(255,255,255,0.15)" }} />
+
+          {/* Fila 2: Estadísticas */}
+          <XStack justifyContent="space-between" alignItems="center">
+            <XStack alignItems="center" gap={8}>
+              <Text fontSize={20}><Ionicons name="newspaper-sharp" size={24} color="white" /></Text>
+              <Text fontSize={15} color="#fff" fontWeight="600">
+                Trabajos Registrados
+              </Text>
+            </XStack>
+            
+            {/* Medalla (Badge) con el contador real */}
+            <YStack backgroundColor="#fff" paddingHorizontal={14} paddingVertical={4} borderRadius={16}>
+              <Text fontSize={16} fontWeight="900" color={theme.colors.primary}>
+                {trabajos.length}
+              </Text>
+            </YStack>
+          </XStack>
+        </YStack>
+        {/* --- FIN DEL DASHBOARD HEADER --- */}
 
         {/* Botón de agregar */}
         <Button onPress={openCreateModal} label="+ Agregar Nuevo Trabajo" />
-
-        {/* Loading / Error */}
+{/* Loading / Error mejorado */}
         {isLoading && (
-          <Text style={styles.centerText}>Cargando trabajos...</Text>
-        )}
-        {error && (
-          <Text style={[styles.centerText, { color: theme.colors.danger}]}>
-            Error al cargar
-          </Text>
+          <YStack flex={1} justifyContent="center" alignItems="center">
+            <LottieView
+              source={{ uri: "https://lottie.host/8013f9c6-1e60-4e04-897f-0b3310068a73/U1w3s6M4pC.json" }}
+              autoPlay
+              loop
+              style={{ width: 120, height: 120 }}
+            />
+            <Text color={theme.colors.textMuted} marginTop={10}>Cargando repositorio...</Text>
+          </YStack>
         )}
 
-        {/* Lista de trabajos */}
+        {/* Lista de trabajos o Estado Vacío */}
         {!isLoading && trabajos.length === 0 && (
-          <YStack flex={1} justifyContent="center" alignItems="center" gap={16}>
-            <View style={styles.lottieEmptyContainer}>
-              <LottieView
-                source={{ uri: "https://lottie.host/ee61b0f3-5b02-429c-8e71-38f01e0b5d1f/K4mlvYvdDw.json" }}
-                autoPlay
-                loop
-                style={styles.lottieEmpty}
-              />
-            </View>
-            <Text fontSize={16} color={theme.colors.textMuted} textAlign="center">
-              No hay trabajos. ¡Crea uno!
+          <YStack flex={1} justifyContent="center" alignItems="center" gap={16} padding={20}>
+            <LottieView
+              source={{ uri: "https://lottie.host/ee61b0f3-5b02-429c-8e71-38f01e0b5d1f/K4mlvYvdDw.json" }}
+              autoPlay
+              loop
+              style={{ width: 200, height: 200 }}
+            />
+            <Text fontSize={18} fontWeight="700" color={theme.colors.text}>
+              Repositorio vacío
+            </Text>
+            <Text fontSize={14} color={theme.colors.textMuted} textAlign="center" lineHeight={20}>
+              Aún no tienes trabajos registrados. Presiona el botón de abajo para empezar.
             </Text>
           </YStack>
         )}

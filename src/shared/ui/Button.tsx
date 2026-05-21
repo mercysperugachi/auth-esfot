@@ -1,4 +1,4 @@
-import { Spinner, Button as TamaguiButton } from "tamagui";
+import { Spinner, Button as TamaguiButton, Text } from "tamagui";
 
 interface ButtonProps {
   onPress:    () => void;
@@ -13,12 +13,6 @@ export const Button = ({
 }: ButtonProps) => {
   const isDisabled = disabled || isLoading;
 
-  const getTheme = () => {
-    if (variant === "ghost") return undefined;
-    if (variant === "danger") return "red";
-    return "blue";
-  };
-
   const getBgColor = () => {
     if (variant === "ghost") return "transparent";
     if (variant === "danger") return "#DC2626";
@@ -30,18 +24,24 @@ export const Button = ({
       onPress={onPress}
       disabled={isDisabled}
       backgroundColor={getBgColor()}
-      color={variant === "ghost" ? "#1B3A6B" : "#fff"}
       borderWidth={variant === "ghost" ? 2 : 0}
-      borderColor={variant === "ghost" ? "#1B3A6B" : undefined}
-      paddingVertical={14}
+      borderColor={variant === "ghost" ? "#1B3A6B" : "transparent"}
+      paddingVertical={1}
       paddingHorizontal={24}
       borderRadius={12}
       opacity={isDisabled ? 0.5 : 1}
-      fontSize={16}
-      fontWeight="600"
     >
-      {isLoading ? <Spinner size="small" color={variant === "ghost" ? "#1B3A6B" : "#fff"} /> : label}
+      {isLoading ? (
+        <Spinner size="small" color={variant === "ghost" ? "#1B3A6B" : "#fff"} />
+      ) : (
+        <Text 
+          color={variant === "ghost" ? "#1B3A6B" : "#fff"} 
+          fontSize={16}
+          fontWeight="600"
+        >
+          {label}
+        </Text>
+      )}
     </TamaguiButton>
   );
 };
-
