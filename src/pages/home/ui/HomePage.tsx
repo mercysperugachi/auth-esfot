@@ -1,20 +1,50 @@
+import LottieView from "lottie-react-native";
+import { useState } from "react";
 import {
-  View, Text, StyleSheet, SafeAreaView,
-  TouchableOpacity, Alert
+  Alert, FlatList, KeyboardAvoidingView, Modal, Platform,
+  SafeAreaView, ScrollView, StyleSheet, TouchableOpacity, View
 } from "react-native";
+import { Text, XStack, YStack } from "tamagui";
+
+import { theme } from "@/core/styles/theme";
+import { TrabajoTitulacion } from "@/entities/trabajo/model/types";
 import { useSession } from "@/features/session/model/useSession";
-import { Button }     from "@/shared/ui/Button";
-import { theme }      from "@/core/styles/theme";
- 
+import { useCreateTrabajo } from "@/features/trabajos/model/useCreateTrabajo";
+import { useDeleteTrabajo } from "@/features/trabajos/model/useDeleteTrabajo";
+import { useGetTrabajos } from "@/features/trabajos/model/useGetTrabajos";
+import { useUpdateTrabajo } from "@/features/trabajos/model/useUpdateTrabajo";
+import { Button } from "@/shared/ui/Button";
+import { Input } from "@/shared/ui/Input";
+import { supabase } from "@/shared/api/supabase";
+
 export const HomePage = () => {
   const { user, signOut } = useSession();
- 
+  const { data: trabajos = [], isLoading, error } = useGetTrabajos();
+  const createTrabajo = useCreateTrabajo();
+  const updateTrabajo = useUpdateTrabajo();
+  const deleteTrabajo = useDeleteTrabajo();
+
+  // Estados del CRUD
+  const [modalVisible, setModalVisible] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formData, setFormData] = useState({
+    titulo: "",
+    autor: "",
+    carrera: "",
+    anio: new Date().getFullYear(),
+  });
+
+  // Estados para Cambio de Contraseña
+  const [passwordModalVisible, setPasswordModalVisible] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
   const handleSignOut = () => {
     Alert.alert(
       "Cerrar sesión",
       "¿Estás seguro de que deseas salir?",
       [
-        { text:"Cancelar", style:"cancel" },
+        { text: "Cancelar", style: "cancel" },
         {
           text: "Salir",
           style: "destructive",
@@ -23,77 +53,347 @@ export const HomePage = () => {
       ]
     );
   };
- 
+
+  const handleChangePassword = async () => {
+    if (newPassword.length < 8) {
+      Alert.alert("Error", "La contraseña debe tener al menos 8 caracteres.");
+      return;
+    }
+    setIsUpdatingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setIsUpdatingPassword(false);
+
+    if (error) {
+      Alert.alert("Error", error.message);
+    } else {
+      Alert.alert("Éxito", "Contraseña actualizada correctamente.");
+      setPasswordModalVisible(false);
+      setNewPassword("");
+    }
+  };
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setFormData({
+      titulo: "",
+      autor: "",
+      carrera: "",
+      anio: new Date().getFullYear(),
+    });
+    setModalVisible(true);
+  };
+
+  const openEditModal = (trabajo: TrabajoTitulacion) => {
+    setEditingId(trabajo.id);
+    setFormData({
+      titulo: trabajo.titulo,
+      autor: trabajo.autor,
+      carrera: trabajo.carrera,
+      anio: trabajo.anio,
+    });
+    setModalVisible(true);
+  };
+
+  const handleSave = async () => {
+    if (!formData.titulo || !formData.autor || !formData.carrera) {
+      Alert.alert("Error", "Completa todos los campos");
+      return;
+    }
+
+    try {
+      if (editingId) {
+        await updateTrabajo.mutateAsync({
+          id: editingId,
+          titulo: formData.titulo,
+          autor: formData.autor,
+          carrera: formData.carrera,
+          anio: formData.anio,
+        });
+        Alert.alert("Éxito", "Trabajo actualizado");
+      } else {
+        await createTrabajo.mutateAsync(formData);
+        Alert.alert("Éxito", "Trabajo creado");
+      }
+      setModalVisible(false);
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "No se pudo guardar el trabajo");
+    }
+  };
+
+  const handleDelete = (trabajo: TrabajoTitulacion) => {
+    Alert.alert(
+      "Eliminar trabajo",
+      `¿Eliminar "${trabajo.titulo}"?`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Eliminar",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deleteTrabajo.mutateAsync(trabajo.id);
+              Alert.alert("Éxito", "Trabajo eliminado");
+            } catch (err: any) {
+              Alert.alert("Error", err.message || "No se pudo eliminar");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const renderTrabajoItem = ({ item }: { item: TrabajoTitulacion }) => (
+    <XStack
+      backgroundColor={theme.colors.card}
+      borderRadius={12}
+      padding={16}
+      justifyContent="space-between"
+      alignItems="center"
+      style={theme.shadow.card}
+      marginBottom={12}
+    >
+      <YStack flex={1} gap={8}>
+        <Text fontSize={16} fontWeight="700" color={theme.colors.text}>
+          {item.titulo}
+        </Text>
+        <Text fontSize={13} color={theme.colors.textMid}>
+          {item.autor}
+        </Text>
+        <XStack gap={12}>
+          <Text fontSize={12} color={theme.colors.accent} fontWeight="600">
+            {item.carrera}
+          </Text>
+          <Text fontSize={12} color={theme.colors.textMuted}>
+            {item.anio}
+          </Text>
+        </XStack>
+      </YStack>
+      <XStack gap={8}>
+        <TouchableOpacity
+          onPress={() => openEditModal(item)}
+          style={[styles.actionBtn, styles.editBtn]}
+        >
+          <Text style={styles.actionBtnText}>✏️</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => handleDelete(item)}
+          style={[styles.actionBtn, styles.deleteBtn]}
+        >
+          <Text style={styles.actionBtnText}>🗑️</Text>
+        </TouchableOpacity>
+      </XStack>
+    </XStack>
+  );
+
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
- 
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerIcon}>🎓</Text>
-          <Text style={styles.headerTitle}>ESFOT</Text>
-          <Text style={styles.headerSub}>Tecnología Superior en Desarrollo de Software</Text>
-        </View>
- 
-        {/* Mensaje principal */}
-        <View style={styles.card}>
-          <Text style={styles.welcomeIcon}>🚀</Text>
-          <Text style={styles.welcomeTitle}>¡Bienvenido, lo lograste,{" "}tecnólogo de la ESFOT!</Text>
-          <View style={styles.divider} />
-          <Text style={styles.challengeText}>
-            ¿No fue tan difícil... o sí? 😄
+        {/* Header - Sin los botones ocultos */}
+        <XStack
+          backgroundColor={theme.colors.primary}
+          borderRadius={12}
+          padding={16}
+          justifyContent="space-between"
+          alignItems="center"
+          style={theme.shadow.card}
+        >
+          <YStack>
+            <Text fontSize={24} fontWeight="800" color="#fff">
+              Mis Trabajos
+            </Text>
+            <Text fontSize={12} color="rgba(255,255,255,0.75)" marginTop={4}>
+              {user?.email}
+            </Text>
+          </YStack>
+          <Text fontSize={32}>🎓</Text>
+        </XStack>
+
+        {/* Acciones de Cuenta (Visible y funcional) */}
+        <XStack gap={12}>
+          <View style={{ flex: 1 }}>
+            <Button onPress={() => setPasswordModalVisible(true)} label="🔑 Clave" variant="ghost" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button onPress={handleSignOut} label="🚪 Salir" variant="danger" />
+          </View>
+        </XStack>
+
+        <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} />
+
+        {/* Botón de agregar */}
+        <Button onPress={openCreateModal} label="+ Agregar Nuevo Trabajo" />
+
+        {/* Loading / Error */}
+        {isLoading && (
+          <Text style={styles.centerText}>Cargando trabajos...</Text>
+        )}
+        {error && (
+          <Text style={[styles.centerText, { color: theme.colors.danger}]}>
+            Error al cargar
           </Text>
-          <Text style={styles.emailText}>{user?.email}</Text>
-        </View>
- 
-        {/* Logros */}
-        <View style={styles.achievementsCard}>
-          <Text style={styles.achievementsTitle}>Lo que implementaste:</Text>
-          {[
-            "✅ Autenticación con Supabase Auth",
-            "✅ Tokens persistidos con SecureStore",
-            "✅ Estado de sesión con TanStack Query",
-            "✅ Arquitectura Feature-Sliced Design",
-            "✅ Expo Router con TypeScript",
-            "✅ App web en Vercel para auth flows",
-          ].map(item => (
-            <Text key={item} style={styles.achievement}>{item}</Text>
-          ))}
-        </View>
- 
-        {/* Botón de logout */}
-        <Button
-          onPress={handleSignOut}
-          label="Cerrar sesión"
-          variant="ghost"
+        )}
+
+        {/* Lista de trabajos */}
+        {!isLoading && trabajos.length === 0 && (
+          <YStack flex={1} justifyContent="center" alignItems="center" gap={16}>
+            <View style={styles.lottieEmptyContainer}>
+              <LottieView
+                source={{ uri: "https://lottie.host/ee61b0f3-5b02-429c-8e71-38f01e0b5d1f/K4mlvYvdDw.json" }}
+                autoPlay
+                loop
+                style={styles.lottieEmpty}
+              />
+            </View>
+            <Text fontSize={16} color={theme.colors.textMuted} textAlign="center">
+              No hay trabajos. ¡Crea uno!
+            </Text>
+          </YStack>
+        )}
+
+        <FlatList
+          data={trabajos}
+          keyExtractor={(item) => item.id}
+          renderItem={renderTrabajoItem}
+          scrollEnabled={true}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContainer}
         />
       </View>
+
+      {/* ---------------- MODAL DE CRUD ---------------- */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={modalVisible}
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {editingId ? "Editar Trabajo" : "Nuevo Trabajo"}
+              </Text>
+              <TouchableOpacity onPress={() => setModalVisible(false)}>
+                <Text style={styles.modalClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalForm}>
+              <Input
+                label="Título"
+                value={formData.titulo}
+                onChangeText={(text) => setFormData({ ...formData, titulo: text })}
+                placeholder="Ej: Sistema de gestión de inventario"
+              />
+              <Input
+                label="Autor"
+                value={formData.autor}
+                onChangeText={(text) => setFormData({ ...formData, autor: text })}
+                placeholder="Tu nombre"
+              />
+              <Input
+                label="Carrera"
+                value={formData.carrera}
+                onChangeText={(text) => setFormData({ ...formData, carrera: text })}
+                placeholder="Ej: Desarrollo de Software"
+              />
+              <Input
+                label="Año"
+                value={String(formData.anio)}
+                onChangeText={(text) =>
+                  setFormData({
+                    ...formData,
+                    anio: parseInt(text) || new Date().getFullYear(),
+                  })
+                }
+                keyboardType="numeric"
+                placeholder="2024"
+              />
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <Button onPress={() => setModalVisible(false)} label="Cancelar" variant="ghost" />
+              <Button
+                onPress={handleSave}
+                label={createTrabajo.isPending || updateTrabajo.isPending ? "Guardando..." : "Guardar"}
+                isLoading={createTrabajo.isPending || updateTrabajo.isPending}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ---------------- MODAL DE CONTRASEÑA ---------------- */}
+      <Modal
+        animationType="fade"
+        transparent
+        visible={passwordModalVisible}
+        onRequestClose={() => setPasswordModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
+          <View style={[styles.modalContent, { maxHeight: 400 }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Cambiar Contraseña</Text>
+              <TouchableOpacity onPress={() => setPasswordModalVisible(false)}>
+                <Text style={styles.modalClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalForm}>
+              <Input
+                label="Nueva Contraseña"
+                value={newPassword}
+                onChangeText={setNewPassword}
+                placeholder="Mínimo 8 caracteres"
+                secureTextEntry
+              />
+            </View>
+
+            <View style={styles.modalActions}>
+              <Button onPress={() => setPasswordModalVisible(false)} label="Cancelar" variant="ghost" />
+              <Button
+                onPress={handleChangePassword}
+                label={isUpdatingPassword ? "Actualizando..." : "Actualizar Clave"}
+                isLoading={isUpdatingPassword}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
     </SafeAreaView>
   );
 };
- 
+
 const styles = StyleSheet.create({
   safe:              { flex:1, backgroundColor: theme.colors.bg },
-  container:         { flex:1, padding:24, gap:20 },
-  header:            { backgroundColor: theme.colors.primary, borderRadius:16,
-                       padding:24, alignItems:"center", ...theme.shadow.card },
-  headerIcon:        { fontSize:48, marginBottom:8 },
-  headerTitle:       { color:"#fff", fontSize:28, fontWeight:"800" },
-  headerSub:         { color:"rgba(255,255,255,0.75)", fontSize:12,
-                       textAlign:"center", marginTop:4 },
-  card:              { backgroundColor: theme.colors.card, borderRadius:16,
-                       padding:28, alignItems:"center", ...theme.shadow.card },
-  welcomeIcon:       { fontSize:56, marginBottom:16 },
-  welcomeTitle:      { fontSize:22, fontWeight:"800", color: theme.colors.primary,
-                       textAlign:"center", lineHeight:30, marginBottom:16 },
-  divider:           { width:"100%", height:1,
-                       backgroundColor: theme.colors.border, marginVertical:12 },
-  challengeText:     { fontSize:18, color: theme.colors.textMid,
-                       fontWeight:"600", marginBottom:8 },
-  emailText:         { fontSize:13, color: theme.colors.textMuted },
-  achievementsCard:  { backgroundColor: theme.colors.card, borderRadius:16,
-                       padding:20, gap:8, ...theme.shadow.card },
-  achievementsTitle: { fontSize:15, fontWeight:"700",
-                       color: theme.colors.primary, marginBottom:8 },
-  achievement:       { fontSize:14, color: theme.colors.textMid },
+  container:         { flex:1, padding:16, gap:16 },
+  centerText:        { textAlign:"center", color: theme.colors.textMuted, fontSize:14, marginVertical:24 },
+  listContainer:     { gap:12, paddingBottom:120 },
+  
+  // Trabajo Item
+  actionBtn:         { width:40, height:40, borderRadius:8, justifyContent:"center", alignItems:"center" },
+  editBtn:           { backgroundColor:"rgba(100, 200, 255, 0.2)" },
+  deleteBtn:         { backgroundColor:"rgba(255, 100, 100, 0.2)" },
+  actionBtnText:     { fontSize:18 },
+
+  // Empty State Lottie
+  lottieEmptyContainer: { width:150, height:150 },
+  lottieEmpty:       { width:"100%", height:"100%" },
+
+  // Modal
+  modalOverlay:      { flex:1, backgroundColor:"rgba(0,0,0,0.5)", justifyContent:"flex-end" },
+  modalContent:      { backgroundColor: theme.colors.bg, borderTopLeftRadius:24, borderTopRightRadius:24,
+                       paddingTop:20, paddingHorizontal:20, maxHeight:"90%" },
+  modalHeader:       { flexDirection:"row", justifyContent:"space-between", alignItems:"center", marginBottom:16 },
+  modalTitle:        { fontSize:20, fontWeight:"800", color: theme.colors.text },
+  modalClose:        { fontSize:24, color: theme.colors.textMuted },
+  modalForm:         { gap:16, marginBottom:20 },
+  modalActions:      { flexDirection:"row", gap:12, marginBottom:20, paddingBottom:20 },
 });
